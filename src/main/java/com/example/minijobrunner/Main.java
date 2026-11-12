@@ -1,40 +1,37 @@
 package com.example.minijobrunner;
 
-import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
+import java.util.UUID;
 
 public class Main {
 
-  private static final Map<String, JobStatus> statuses = new ConcurrentHashMap<>();
-  private static final String report1 = "report-1";
-  private static final String report2 = "report-2";
-  private static final String report3 = "report-3";
+  public static void main(String[] args) {
+    var runner = new MiniJobRunner();
 
-  public static void main(String[] args) throws Exception {
-    try (var executor = Executors.newSingleThreadExecutor()) {
+    UUID id1;
+    UUID id2;
+    UUID id3;
+    UUID id4;
 
-      Callable<String> task1 = () -> runJob(report1, () -> generateReport(report1));
-      Callable<String> task2 = () -> runJob(report2, () -> generateReport(report2));
-      Callable<String> task3 = () -> runJob(report3, () -> generateReport(report3));
-      statuses.put(report1, JobStatus.PENDING);
-      statuses.put(report2, JobStatus.PENDING);
-      statuses.put(report3, JobStatus.PENDING);
+    try (runner) {
+      id1 = runner.enqueue(() -> generateReport("report-1"));
+      id2 = runner.enqueue(() -> generateReport("report-2"));
+      id3 = runner.enqueue(() -> generateReport("report-3"));
+      id4 = runner.enqueue(() -> generateReport("report-1"));
 
-      var result1 = executor.submit(task1);
-      var result2 = executor.submit(task2);
-      var result3 = executor.submit(task3);
+      System.out.println("##### Tasks submitted");
 
-      System.out.println("##### " +
-          Thread.currentThread().getName()
-          + ": tasks sent to executor"
+      System.out.println(
+          "Current status of first job: "
+              + runner.getStatus(id1)
       );
     }
 
-    statuses.forEach((key, value) -> System.out.println(key + " = " + value));
+    System.out.println(id1 + " = " + runner.getStatus(id1));
+    System.out.println(id2 + " = " + runner.getStatus(id2));
+    System.out.println(id3 + " = " + runner.getStatus(id3));
+    System.out.println(id4 + " = " + runner.getStatus(id4));
 
-    System.out.println("#####   Finished APP");
+    System.out.println("##### Finished APP");
   }
 
   private static String generateReport(String name) throws InterruptedException {
@@ -47,22 +44,5 @@ public class Main {
 
     System.out.println(Thread.currentThread().getName() + " " + name + " finish");
     return name;
-  }
-
-  private static String runJob(String jobName, Callable<String> action) throws Exception {
-    statuses.put(jobName, JobStatus.RUNNING);
-
-    try {
-      String result = action.call();
-
-      statuses.put(jobName, JobStatus.SUCCEEDED);
-      return result;
-    } catch (Exception e) {
-      statuses.put(jobName, JobStatus.FAILED);
-
-      System.out.println("Job failed [" + jobName + "]: " + e);
-
-      throw e;
-    }
   }
 }
