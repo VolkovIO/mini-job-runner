@@ -26,10 +26,10 @@ public class Main {
       );
     }
 
-    System.out.println(id1 + " = " + runner.getStatus(id1));
-    System.out.println(id2 + " = " + runner.getStatus(id2));
-    System.out.println(id3 + " = " + runner.getStatus(id3));
-    System.out.println(id4 + " = " + runner.getStatus(id4));
+    System.out.println(id1 + " = " + runner.getJob(id1));
+    System.out.println(id2 + " = " + runner.getJob(id2));
+    System.out.println(id3 + " = " + runner.getJob(id3));
+    System.out.println(id4 + " = " + runner.getJob(id4));
 
     System.out.println("##### Finished APP");
   }

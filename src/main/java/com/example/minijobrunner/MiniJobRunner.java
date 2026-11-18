@@ -11,49 +11,51 @@ import java.util.concurrent.RejectedExecutionException;
 
 public class MiniJobRunner implements AutoCloseable {
 
-  private final Map<UUID, JobStatus> statuses = new ConcurrentHashMap<>();
+  private final Map<UUID, JobSnapshot> jobs = new ConcurrentHashMap<>();
   private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
   public UUID enqueue(Callable<String> action) {
     Objects.requireNonNull(action, "action");
 
     UUID id = UUID.randomUUID();
-    statuses.put(id, JobStatus.PENDING);
+    jobs.put(id, new JobSnapshot(id, JobStatus.PENDING, null, null));
 
     try {
       executor.submit(() -> runJob(id, action));
     } catch (RejectedExecutionException e) {
-      statuses.remove(id);
+      jobs.remove(id);
       throw e;
     }
 
     return id;
   }
 
-  public JobStatus getStatus(UUID jobId) {
+  public JobSnapshot getJob(UUID jobId) {
     Objects.requireNonNull(jobId, "Job ID must not be null");
 
-    JobStatus status = statuses.get(jobId);
-    if (status == null) {
+    JobSnapshot jobSnapshot = jobs.get(jobId);
+
+    if (jobSnapshot == null) {
       throw new IllegalArgumentException("Unknown job: " + jobId);
     }
 
-    return status;
+    return jobSnapshot;
+  }
+
+  public JobStatus getStatus(UUID jobId) {
+    return getJob(jobId).status();
   }
 
   private String runJob(UUID jobId, Callable<String> action) throws Exception {
-    statuses.put(jobId, JobStatus.RUNNING);
+    jobs.put(jobId, new JobSnapshot(jobId, JobStatus.RUNNING, null, null));
 
     try {
       String result = action.call();
-
-      statuses.put(jobId, JobStatus.SUCCEEDED);
+      jobs.put(jobId, new JobSnapshot(jobId, JobStatus.SUCCEEDED, result, null));
       return result;
     } catch (Exception e) {
-      statuses.put(jobId, JobStatus.FAILED);
-
+      jobs.put(jobId, new JobSnapshot(jobId, JobStatus.FAILED, null, e.toString()));
       System.out.println("Job failed [" + jobId + "]: " + e);
-
       throw e;
     }
   }

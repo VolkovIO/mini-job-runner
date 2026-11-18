@@ -2,6 +2,8 @@ package com.example.minijobrunner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
@@ -23,7 +25,11 @@ class MiniJobRunnerTest {
       jobId = runner.enqueue(() -> "Report generated");
     }
 
-    assertEquals(JobStatus.SUCCEEDED, runner.getStatus(jobId));
+    var job = runner.getJob(jobId);
+    // The snapshot contains the successful result and no error.
+    assertEquals(JobStatus.SUCCEEDED, job.status());
+    assertEquals("Report generated", job.result());
+    assertNull(job.error());
   }
 
   @Test
@@ -41,9 +47,17 @@ class MiniJobRunnerTest {
       successfulJobId = runner.enqueue(() -> "Report generated");
     }
 
-    // Both jobs have finished; their outcomes must be recorded independently.
-    assertEquals(JobStatus.FAILED, runner.getStatus(failedJobId));
-    assertEquals(JobStatus.SUCCEEDED, runner.getStatus(successfulJobId));
+    var failedJob = runner.getJob(failedJobId);
+    // The snapshot contains error.
+    assertEquals(JobStatus.FAILED, failedJob.status());
+    assertNull(failedJob.result());
+    assertEquals("java.lang.IllegalStateException: Report generation failed", failedJob.error());
+
+    var successfulJob = runner.getJob(successfulJobId);
+    // The snapshot contains the successful result and no error.
+    assertEquals(JobStatus.SUCCEEDED, successfulJob.status());
+    assertEquals("Report generated", successfulJob.result());
+    assertNull(successfulJob.error());
   }
 
   @Test
@@ -147,5 +161,20 @@ class MiniJobRunnerTest {
     // Closing the runner waits for both the released job and the queued job.
     assertEquals(JobStatus.SUCCEEDED, runner.getStatus(firstId));
     assertEquals(JobStatus.SUCCEEDED, runner.getStatus(secondId));
+  }
+
+  @Test
+  void shouldRejectUnknownJobId() {
+    try (var runner = new MiniJobRunner()) {
+      UUID unknownJobId = UUID.randomUUID();
+
+      // Report a missing job explicitly instead of dereferencing an absent snapshot.
+      var error = assertThrows(
+          IllegalArgumentException.class,
+          () -> runner.getJob(unknownJobId)
+      );
+
+      assertEquals("Unknown job: " + unknownJobId, error.getMessage());
+    }
   }
 }
