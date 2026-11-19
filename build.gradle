@@ -9,7 +9,7 @@ java {
 }
 
 application {
-    mainClass = 'ru.volkov.minijobrunner.Main'
+    mainClass = 'com.example.minijobrunner.Main'
 }
 
 repositories {
