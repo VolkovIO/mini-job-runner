@@ -1,5 +1,6 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.demo;
 
+import com.example.minijobrunner.core.MiniJobRunner;
 import java.util.UUID;
 
 public class Main {

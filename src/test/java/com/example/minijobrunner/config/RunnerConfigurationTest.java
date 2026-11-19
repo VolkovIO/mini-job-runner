@@ -1,7 +1,8 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.config;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.example.minijobrunner.core.MiniJobRunner;
 import java.util.concurrent.RejectedExecutionException;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;

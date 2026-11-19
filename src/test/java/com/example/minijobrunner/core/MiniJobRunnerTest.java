@@ -1,4 +1,4 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

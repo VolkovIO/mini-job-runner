@@ -1,4 +1,4 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.core;
 
 import java.util.Map;
 import java.util.Objects;
