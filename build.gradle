@@ -1,6 +1,9 @@
 plugins {
-    id 'application'
+    id 'java'
+    id 'org.springframework.boot' version '4.0.9'
 }
+
+version = '0.2.0-SNAPSHOT'
 
 java {
     toolchain {
@@ -8,8 +11,8 @@ java {
     }
 }
 
-application {
-    mainClass = 'com.example.minijobrunner.Main'
+springBoot {
+    mainClass = 'com.example.minijobrunner.MiniJobRunnerApplication'
 }
 
 repositories {
@@ -17,8 +20,13 @@ repositories {
 }
 
 dependencies {
-    testImplementation platform('org.junit:junit-bom:5.13.4')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
+    implementation platform(
+            org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+    )
+
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
