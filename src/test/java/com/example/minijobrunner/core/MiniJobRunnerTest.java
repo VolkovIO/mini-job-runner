@@ -10,9 +10,15 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-// Assertions run in the test thread; submitted actions run in the worker.
+/**
+ * Verifies job execution, state transitions and runner lifecycle.
+ * <p>
+ * Assertions run in the test thread; submitted actions run in the worker thread.
+ */
+@DisplayName("MiniJobRunner tests")
 class MiniJobRunnerTest {
 
   @Test

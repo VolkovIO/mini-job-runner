@@ -1,3 +1,5 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
 plugins {
     id 'java'
     id 'org.springframework.boot' version '4.0.9'
@@ -21,10 +23,13 @@ repositories {
 
 dependencies {
     implementation platform(
-            org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
+            SpringBootPlugin.BOM_COORDINATES
     )
 
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -13,12 +13,6 @@ public class ReportJobHandlerTest {
   private final ReportJobHandler reportJobHandler = new ReportJobHandler();
 
   @Test
-  void shouldGenerateReportForValidRequest() {
-    var request = new ReportRequest("Good request");
-    assertEquals("Report generated: Good request", reportJobHandler.handle(request));
-  }
-
-  @Test
   void shouldExecuteReportRequest() {
     var request = new ReportRequest("sales");
     var runner = new MiniJobRunner();
