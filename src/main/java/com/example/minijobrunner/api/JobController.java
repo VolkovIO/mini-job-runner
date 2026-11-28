@@ -30,9 +30,11 @@ public class JobController {
   @Operation(summary = "Submit a new report job")
   @ApiResponse(responseCode = "202", description = "Job accepted")
   @PostMapping
-  public ResponseEntity<JobCreatedResponse> createJob(@RequestBody ReportRequest request) {
-    UUID jobId = runner.enqueue(
-        () -> reportJobHandler.handle(request));
+  public ResponseEntity<JobCreatedResponse> createJob(@RequestBody CreateJobRequest request) {
+    UUID jobId = switch (request.type()) {
+      case REPORT -> runner.enqueue(
+          () -> reportJobHandler.handle(new ReportRequest(request.payload().name())));
+    };
 
     return ResponseEntity.accepted().
         body(new JobCreatedResponse(jobId));

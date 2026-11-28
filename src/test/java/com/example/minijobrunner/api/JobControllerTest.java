@@ -147,7 +147,10 @@ class JobControllerTest {
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
                 {
-                  "name": "sales"
+                  "type": "REPORT",
+                  "payload": {
+                    "name": "sales"
+                  }
                 }
                 """))
         .andExpect(status().isAccepted())
