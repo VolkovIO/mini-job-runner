@@ -38,7 +38,7 @@ public class MiniJobRunner implements AutoCloseable {
     JobSnapshot jobSnapshot = jobs.get(jobId);
 
     if (jobSnapshot == null) {
-      throw new IllegalArgumentException("Unknown job: " + jobId);
+      throw new JobNotFoundException(jobId);
     }
 
     return jobSnapshot;
