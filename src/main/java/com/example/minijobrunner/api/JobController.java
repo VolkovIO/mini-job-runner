@@ -2,9 +2,7 @@ package com.example.minijobrunner.api;
 
 import com.example.minijobrunner.core.JobNotFoundException;
 import com.example.minijobrunner.core.JobSnapshot;
-import com.example.minijobrunner.core.MiniJobRunner;
-import com.example.minijobrunner.report.ReportJobHandler;
-import com.example.minijobrunner.report.ReportRequest;
+import com.example.minijobrunner.service.JobService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,27 +22,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class JobController {
 
-  private final MiniJobRunner runner;
-  private final ReportJobHandler reportJobHandler;
+  private final JobService jobService;
 
   @Operation(summary = "Submit a new report job")
   @ApiResponse(responseCode = "202", description = "Job accepted")
   @PostMapping
   public ResponseEntity<JobCreatedResponse> createJob(@RequestBody CreateJobRequest request) {
-    UUID jobId = switch (request.type()) {
-      case REPORT -> runner.enqueue(
-          () -> reportJobHandler.handle(new ReportRequest(request.payload().name())));
-    };
+    UUID jobId = jobService.createJob(
+        request.type(),
+        request.payload()
+    );
 
-    return ResponseEntity.accepted().
-        body(new JobCreatedResponse(jobId));
+    return ResponseEntity.accepted()
+        .body(new JobCreatedResponse(jobId));
   }
 
   @Operation(summary = "Get job status and result")
   @GetMapping("/{id}")
   public ResponseEntity<JobSnapshot> getJob(@PathVariable("id") UUID id) {
     try {
-      return ResponseEntity.ok(runner.getJob(id));
+      return ResponseEntity.ok(jobService.getJob(id));
     } catch (JobNotFoundException e) {
       return ResponseEntity.notFound().build();
     }

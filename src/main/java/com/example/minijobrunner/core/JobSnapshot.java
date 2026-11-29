@@ -12,4 +12,8 @@ public record JobSnapshot(
     String error
 ) {
 
+  public static JobSnapshot from(Job job) {
+    return new JobSnapshot(job.id(), job.status(), job.result(), job.error());
+  }
+
 }
