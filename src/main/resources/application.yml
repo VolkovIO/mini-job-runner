@@ -9,5 +9,10 @@ spring:
       mode: never
 
 mini-job-runner:
+  poll-interval-ms: 1000
   demo:
     repository-enabled: false
+
+logging:
+  level:
+    com.example.minijobrunner: DEBUG

@@ -1,5 +1,6 @@
 package com.example.minijobrunner.api;
 
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
@@ -7,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,10 +162,16 @@ class JobControllerTest {
         "$.jobId"
     );
 
-    mockMvc.perform(get("/jobs/{id}", jobId))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(jobId))
-        .andExpect(jsonPath("$.status").value("PENDING"));
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() ->
+            mockMvc.perform(get("/jobs/{id}", jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status")
+                    .value("SUCCEEDED"))
+                .andExpect(jsonPath("$.result")
+                    .value("Report generated: sales"))
+        );
   }
 
   @Test

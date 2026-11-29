@@ -50,4 +50,62 @@ public class JobRepository {
         .findFirst();
   }
 
+  public Optional<Job> findNextPending() {
+    String sql = """
+        SELECT id, type, payload, status,
+               result, error, created_at
+        FROM jobs
+        WHERE status = 'PENDING'
+        ORDER BY created_at, id
+        LIMIT 1
+        """;
+
+    return jdbcTemplate.query(sql, JOB_ROW_MAPPER)
+        .stream()
+        .findFirst();
+  }
+
+  public boolean markRunning(UUID id) {
+    String sql = """
+        UPDATE jobs
+        SET status = 'RUNNING'
+        WHERE id = ?
+          AND status = 'PENDING'
+        """;
+
+    return jdbcTemplate.update(sql, id) == 1;
+  }
+
+  public void markSucceeded(UUID id, String result) {
+    String sql = """
+        UPDATE jobs
+        SET status = 'SUCCEEDED',
+            result = ?,
+            error = NULL
+        WHERE id = ?
+           AND status = 'RUNNING'
+        """;
+
+    int updateRow = jdbcTemplate.update(sql, result, id);
+    if (updateRow != 1) {
+      throw new IllegalStateException("Cannot mark job as SUCCEEDED: " + id);
+    }
+  }
+
+  public void markFailed(UUID id, String error) {
+    String sql = """
+        UPDATE jobs
+        SET status = 'FAILED',
+            result = NULL,
+            error = ?
+        WHERE id = ?
+          AND status = 'RUNNING'
+        """;
+
+    int updateRow = jdbcTemplate.update(sql, error, id);
+    if (updateRow != 1) {
+      throw new IllegalStateException("Cannot mark job as FAILED: " + id);
+    }
+  }
+
 }
