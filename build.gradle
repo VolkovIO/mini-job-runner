@@ -1,6 +1,11 @@
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+
 plugins {
-    id 'application'
+    id 'java'
+    id 'org.springframework.boot' version '4.0.9'
 }
+
+version = '0.2.0'
 
 java {
     toolchain {
@@ -8,8 +13,8 @@ java {
     }
 }
 
-application {
-    mainClass = 'com.example.minijobrunner.Main'
+springBoot {
+    mainClass = 'com.example.minijobrunner.MiniJobRunnerApplication'
 }
 
 repositories {
@@ -17,8 +22,20 @@ repositories {
 }
 
 dependencies {
-    testImplementation platform('org.junit:junit-bom:5.13.4')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
+    implementation platform(
+            SpringBootPlugin.BOM_COORDINATES
+    )
+
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+
+    runtimeOnly 'org.postgresql:postgresql'
+
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

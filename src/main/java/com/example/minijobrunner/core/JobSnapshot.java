@@ -1,4 +1,4 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.core;
 
 import java.util.UUID;
 
@@ -11,5 +11,9 @@ public record JobSnapshot(
     String result,
     String error
 ) {
+
+  public static JobSnapshot from(Job job) {
+    return new JobSnapshot(job.id(), job.status(), job.result(), job.error());
+  }
 
 }

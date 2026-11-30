@@ -1,5 +1,8 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.demo.inmemory;
 
+import com.example.minijobrunner.core.JobNotFoundException;
+import com.example.minijobrunner.core.JobSnapshot;
+import com.example.minijobrunner.core.JobStatus;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -8,7 +11,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class MiniJobRunner implements AutoCloseable {
 
   private final Map<UUID, JobSnapshot> jobs = new ConcurrentHashMap<>();
@@ -36,7 +41,7 @@ public class MiniJobRunner implements AutoCloseable {
     JobSnapshot jobSnapshot = jobs.get(jobId);
 
     if (jobSnapshot == null) {
-      throw new IllegalArgumentException("Unknown job: " + jobId);
+      throw new JobNotFoundException(jobId);
     }
 
     return jobSnapshot;
@@ -48,6 +53,7 @@ public class MiniJobRunner implements AutoCloseable {
 
   private String runJob(UUID jobId, Callable<String> action) throws Exception {
     jobs.put(jobId, new JobSnapshot(jobId, JobStatus.RUNNING, null, null));
+    log.debug("Job started [{}]", jobId);
 
     try {
       String result = action.call();
@@ -55,7 +61,7 @@ public class MiniJobRunner implements AutoCloseable {
       return result;
     } catch (Exception e) {
       jobs.put(jobId, new JobSnapshot(jobId, JobStatus.FAILED, null, e.toString()));
-      System.out.println("Job failed [" + jobId + "]: " + e);
+      log.error("Job failed [{}]", jobId, e);
       throw e;
     }
   }

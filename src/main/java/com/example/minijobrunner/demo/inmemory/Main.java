@@ -1,4 +1,4 @@
-package com.example.minijobrunner;
+package com.example.minijobrunner.demo.inmemory;
 
 import java.util.UUID;
 
