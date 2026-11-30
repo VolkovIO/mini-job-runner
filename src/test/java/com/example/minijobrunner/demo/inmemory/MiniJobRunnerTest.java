@@ -1,4 +1,4 @@
-package com.example.minijobrunner.core;
+package com.example.minijobrunner.demo.inmemory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.minijobrunner.core.JobStatus;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +36,7 @@ class MiniJobRunnerTest {
 
     var job = runner.getJob(jobId);
     // The snapshot contains the successful result and no error.
-    assertEquals(JobStatus.SUCCEEDED, job.status());
+    Assertions.assertEquals(JobStatus.SUCCEEDED, job.status());
     assertEquals("Report generated", job.result());
     assertNull(job.error());
   }
@@ -182,5 +185,16 @@ class MiniJobRunnerTest {
 
       assertEquals("Unknown job: " + unknownJobId, error.getMessage());
     }
+  }
+
+  @Test
+  void shouldRejectJobsAfterClose() {
+    var runner = new MiniJobRunner();
+    runner.close();
+
+    assertThrows(
+        RejectedExecutionException.class,
+        () -> runner.enqueue(() -> "Report")
+    );
   }
 }

@@ -20,7 +20,7 @@ public class JobRepository {
   private static final RowMapper<Job> JOB_ROW_MAPPER =
       (rs, rowNum) -> new Job(
           rs.getObject("id", UUID.class),
-          JobType.valueOf(rs.getString("type")),
+          rs.getString("type"),
           rs.getString("payload"),
           JobStatus.valueOf(rs.getString("status")),
           rs.getString("result"),

@@ -1,5 +1,8 @@
-package com.example.minijobrunner.core;
+package com.example.minijobrunner.demo.inmemory;
 
+import com.example.minijobrunner.core.JobNotFoundException;
+import com.example.minijobrunner.core.JobSnapshot;
+import com.example.minijobrunner.core.JobStatus;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;

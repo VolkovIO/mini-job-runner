@@ -1,9 +1,14 @@
 package com.example.minijobrunner.worker;
 
 import com.example.minijobrunner.core.Job;
-import com.example.minijobrunner.report.ReportJobHandler;
-import com.example.minijobrunner.report.ReportRequest;
+import com.example.minijobrunner.core.JobType;
 import com.example.minijobrunner.repository.JobRepository;
+import com.example.minijobrunner.handler.EmailJobHandler;
+import com.example.minijobrunner.handler.EmailJobRequest;
+import com.example.minijobrunner.handler.ReportJobHandler;
+import com.example.minijobrunner.handler.ReportJobRequest;
+import com.example.minijobrunner.handler.CallableTaskJobHandler;
+import com.example.minijobrunner.handler.CallableTaskJobRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,6 +22,8 @@ public class JobPoller {
 
   private final JobRepository jobRepository;
   private final ReportJobHandler reportJobHandler;
+  private final EmailJobHandler emailJobHandler;
+  private final CallableTaskJobHandler callableTaskJobHandler;
   private final JsonMapper jsonMapper;
 
   @Scheduled(fixedDelayString =
@@ -44,14 +51,29 @@ public class JobPoller {
     String result;
 
     try {
-      result = switch (job.type()) {
+      result = switch (JobType.valueOf(job.type())) {
         case REPORT -> {
-          ReportRequest request = jsonMapper.readValue(
+          ReportJobRequest reportJobRequest = jsonMapper.readValue(
               job.payload(),
-              ReportRequest.class
+              ReportJobRequest.class
           );
+          yield reportJobHandler.handle(reportJobRequest);
+        }
 
-          yield reportJobHandler.handle(request);
+        case SEND_EMAIL -> {
+          EmailJobRequest emailJobRequest = jsonMapper.readValue(
+              job.payload(),
+              EmailJobRequest.class
+          );
+          yield emailJobHandler.handle(emailJobRequest);
+        }
+
+        case CALL_TASK -> {
+          CallableTaskJobRequest callableTaskJobRequest = jsonMapper.readValue(
+              job.payload(),
+              CallableTaskJobRequest.class
+          );
+          yield callableTaskJobHandler.handle(callableTaskJobRequest);
         }
       };
     } catch (Exception e) {

@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public record Job(
     UUID id,
-    JobType type,
+    String type,
     String payload,
     JobStatus status,
     String result,

@@ -10,11 +10,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -135,24 +143,70 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class JobControllerTest {
 
   @Autowired
   private MockMvc mockMvc;
 
-  @Test
-  void shouldSubmitAndCompleteJob() throws Exception {
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
+
+  private UUID createdJobId;
+
+  @AfterEach
+  void cleanUp() {
+    if (createdJobId != null) {
+      jdbcTemplate.update("""
+          DELETE FROM jobs
+          WHERE id = ?
+            AND status <> 'RUNNING'
+          """, createdJobId);
+    }
+  }
+
+  static Stream<Arguments> validJobs() {
+    return Stream.of(
+        Arguments.of("""
+            {
+              "type": "REPORT",
+              "payload": {
+                "name": "sales"
+              }
+            }
+            """, "Report generated: sales"),
+
+        Arguments.of("""
+            {
+              "type": "SEND_EMAIL",
+              "payload": {
+                "to": "user@example.com",
+                "subject": "Report",
+                "body": "Report is ready"
+              }
+            }
+            """, "Email simulated for user@example.com"),
+
+        Arguments.of("""
+            {
+              "type": "CALL_TASK",
+              "payload": {
+                "operation": "UPPERCASE",
+                "text": "hello world"
+              }
+            }
+            """, "HELLO WORLD")
+    );
+  }
+
+  @ParameterizedTest
+  @MethodSource("validJobs")
+  void shouldSubmitAndCompleteJob(
+      String json, String expectedResult) throws Exception {
 
     var response = mockMvc.perform(post("/jobs")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("""
-                {
-                  "type": "REPORT",
-                  "payload": {
-                    "name": "sales"
-                  }
-                }
-                """))
+            .content(json))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.jobId").isNotEmpty())
         .andReturn();
@@ -162,15 +216,16 @@ class JobControllerTest {
         "$.jobId"
     );
 
+    createdJobId = UUID.fromString(jobId);
+
     await()
-        .atMost(Duration.ofSeconds(10))
+        .atMost(Duration.ofSeconds(15))
         .untilAsserted(() ->
             mockMvc.perform(get("/jobs/{id}", jobId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status")
-                    .value("SUCCEEDED"))
-                .andExpect(jsonPath("$.result")
-                    .value("Report generated: sales"))
+                .andExpect(jsonPath("$.id").value(jobId))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.result").value(expectedResult))
         );
   }
 
@@ -181,6 +236,45 @@ class JobControllerTest {
     mockMvc.perform(get("/jobs/{id}", jobId))
         .andDo(print())
         .andExpect(status().isNotFound());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {
+      """
+          {
+            "type": "REPORT",
+            "payload": {"name": ""}
+          }
+          """,
+      """
+          {
+            "type": "UNKNOWN",
+            "payload": {"name": "sales"}
+          }
+          """,
+      """
+          {
+            "type": "REPORT"
+          }
+          """,
+      """
+          {
+            "type": "SEND_EMAIL",
+            "payload": {"name": "sales"}
+          }
+          """
+  })
+  void shouldRejectInvalidJobRequest(String json) throws Exception {
+    mockMvc.perform(post("/jobs")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void shouldRejectInvalidJobId() throws Exception {
+    mockMvc.perform(get("/jobs/invalid-uuid"))
+        .andExpect(status().isBadRequest());
   }
 
 }

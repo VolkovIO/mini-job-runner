@@ -1,8 +1,8 @@
-package com.example.minijobrunner.report;
+package com.example.minijobrunner.handler;
 
-public record ReportRequest(String name) {
+public record ReportJobRequest(String name) {
 
-  public ReportRequest {
+  public ReportJobRequest {
     if (name == null || name.isBlank()) {
       throw new IllegalArgumentException("Report name must not be null or blank");
     }
