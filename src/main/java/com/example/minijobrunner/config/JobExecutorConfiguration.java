@@ -1,6 +1,6 @@
 package com.example.minijobrunner.config;
 
-import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.annotation.Bean;
@@ -30,7 +30,7 @@ public class JobExecutorConfiguration {
         0, // Потому что основной и максимальный размеры совпадают,
         // а завершение основных потоков по тайм-ауту по умолчанию отключено
         TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(4),
+        new SynchronousQueue<>(),
         Thread.ofPlatform().name("job-worker-", 1).factory(),
         new ThreadPoolExecutor.AbortPolicy());
   }
