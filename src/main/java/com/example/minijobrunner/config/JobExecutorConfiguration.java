@@ -21,7 +21,7 @@ import org.springframework.context.annotation.Configuration;
 // одного типа, не мешая "основному" bean-компоненту
 public class JobExecutorConfiguration {
 
-  @Bean(defaultCandidate = false, destroyMethod = "close")
+  @Bean(defaultCandidate = false, destroyMethod = "shutdown")
   public ThreadPoolExecutor boundedJobExecutor() {
 
     return new ThreadPoolExecutor(
