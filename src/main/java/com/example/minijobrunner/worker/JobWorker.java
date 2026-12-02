@@ -76,6 +76,17 @@ public class JobWorker {
           yield callableTaskJobHandler.handle(callableTaskJobRequest);
         }
       };
+    } catch (InterruptedException e) {
+      try {
+        log.warn("Job interrupted [{}]", job.id(), e);
+
+        jobRepository.markFailed(job.id(), e.toString());
+
+      } finally {
+        Thread.currentThread().interrupt();
+      }
+      return;
+
     } catch (Exception e) {
       log.error("Job failed [{}]", job.id(), e);
 
