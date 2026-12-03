@@ -7,32 +7,38 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Demonstrates how ThreadPoolExecutor manages worker threads, a bounded task queue, and task
- * rejection.
- * <p>
- * Pool configuration: - Core pool size: 2 - Maximum pool size: 4 - Queue capacity: 2 - Keep-alive
- * time: 30 seconds - Rejection policy: AbortPolicy
- * <p>
- * Seven tasks are submitted to demonstrate the execution strategy:
- * <p>
- * 1. Tasks 1 and 2 create core worker threads. 2. Tasks 3 and 4 are placed into the queue. 3. Tasks
- * 5 and 6 create additional worker threads because the queue is full. 4. Task 7 is rejected because
- * both the pool and queue are full.
- * <p>
- * CountDownLatch prevents tasks from completing during submission, making the pool saturation
- * scenario deterministic.
- * <p>
- * After the latch is released, worker threads complete their current tasks and process the
- * remaining queued tasks.
- * <p>
- * Key concepts: - Core and maximum pool sizes - Bounded BlockingQueue - Task rejection and
- * RejectedExecutionException - Thread reuse - Cooperative cancellation and interruption handling -
- * Graceful executor shutdown using try-with-resources
- * <p>
- * Note: FIFO ordering within the queue does not guarantee FIFO execution across the entire thread
- * pool.
- * <p>
- * MiniJobRunner v0.3.0 - Java Concurrency Fundamentals.
+ * Demonstrates thread-pool growth, bounded queuing, and rejected submissions.
+ *
+ * <p>Configuration:
+ * <ul>
+ *   <li>Two core threads and at most four worker threads.</li>
+ *   <li>An ArrayBlockingQueue with room for two waiting commands.</li>
+ *   <li>A 30-second keep-alive for workers above the core size.</li>
+ *   <li>AbortPolicy, which reports rejection with RejectedExecutionException.</li>
+ * </ul>
+ *
+ * <p>Seven tasks are submitted while a latch prevents accepted tasks from finishing:
+ * <ol>
+ *   <li>Tasks 1 and 2 create the core workers.</li>
+ *   <li>Tasks 3 and 4 occupy the queue.</li>
+ *   <li>Tasks 5 and 6 create additional workers because the queue is full.</li>
+ *   <li>Task 7 is rejected because both the pool and the queue are full.</li>
+ * </ol>
+ *
+ * <p>The latch makes this saturation scenario repeatable without timed sleeps.
+ * It is released in a finally block before try-with-resources closes the executor.
+ * Accepted tasks can then finish, and workers take the remaining queued commands.
+ * Closing the executor waits for those accepted tasks to complete.
+ *
+ * <p>An interrupted task restores its interrupt flag and returns from its Runnable.
+ * Restoring the flag alone would not skip the following normal-completion message.
+ *
+ * <p>Console lines from different threads can appear in different orders. FIFO
+ * order inside the queue does not guarantee FIFO starts across the entire pool:
+ * tasks 5 and 6 can start before queued tasks 3 and 4.
+ *
+ * <p>This standalone experiment uses a buffered queue to demonstrate pool growth.
+ * The application worker pool uses SynchronousQueue with no command buffer.
  */
 public class ThreadPoolDemo {
 
@@ -41,7 +47,7 @@ public class ThreadPoolDemo {
 
     try (var executor = new ThreadPoolExecutor(
         2,
-        4, // Доп. 2 потока стартанут, только когда очередь будет заполнена
+        4, // Additional workers are created only after the queue fills up.
         30,
         TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(2),
@@ -59,16 +65,15 @@ public class ThreadPoolDemo {
                 allowFinish.await();
               } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return; // Завершение текущей задачи
+                return; // Finish this task without logging normal completion.
               }
               System.out.println("End task " + taskId);
             });
 
-            // TODO: Print the pool size and the queue size.
+            // Observe admission decisions while accepted tasks remain blocked.
             System.out.println(
                 "PoolSize: " + executor.getPoolSize() + "  QueueSize: " + executor.getQueue()
                     .size());
-            executor.getPoolSize();
           } catch (RejectedExecutionException e) {
             System.out.println("REJECTED " + taskId + " task.");
           }
@@ -76,7 +81,6 @@ public class ThreadPoolDemo {
 
         System.out.println(
             "PoolSize: " + executor.getPoolSize() + "  QueueSize: " + executor.getQueue().size());
-        executor.getPoolSize();
       } finally {
         // Release tasks before closing the executor.
         allowFinish.countDown();
