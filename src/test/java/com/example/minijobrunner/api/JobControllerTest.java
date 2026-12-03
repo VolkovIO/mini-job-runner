@@ -26,120 +26,79 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Интеграционные тесты REST API с использованием Spring MockMvc.
+ * Integration tests for the persistent job API using the real Spring application.
  *
- * <h2>1. Назначение MockMvc</h2>
- * <p>
- * MockMvc — инструмент Spring Test для тестирования MVC-приложений без запуска настоящего
- * HTTP-сервера и сетевого соединения.
- * <p>
- * Вместо реальных сетевых запросов используются объекты MockHttpServletRequest и
- * MockHttpServletResponse.
- * <p>
- * При этом запрос проходит через настоящую инфраструктуру Spring MVC: DispatcherServlet,
- * маршрутизацию, преобразование аргументов, десериализацию JSON, контроллер и сериализацию ответа.
+ * <h2>1. What MockMvc exercises</h2>
+ * <p>MockMvc sends mock HTTP requests through Spring MVC without opening a network
+ * port. The DispatcherServlet, routing, argument conversion, JSON deserialization, controller, and
+ * response serialization are real. MockMvc does not check TCP, TLS, an actual embedded server, or
+ * reverse-proxy behavior.
  *
- * <h2>2. Используемые аннотации</h2>
+ * <h2>2. Application components used by this test</h2>
+ * <p>{@code @SpringBootTest} loads the application context. Its default MOCK web
+ * environment does not start an HTTP server. {@code @AutoConfigureMockMvc} creates the MockMvc
+ * instance, and {@code @ActiveProfiles("test")} selects the separate local PostgreSQL database
+ * configured in application-test.yml.
  *
- * @SpringBootTest: Загружает Spring ApplicationContext с конфигурацией приложения. По умолчанию
- * используется WebEnvironment.MOCK, поэтому встроенный HTTP-сервер не запускается.
- * @AutoConfigureMockMvc: Автоматически создаёт и настраивает объект MockMvc на основе загруженного
- * Spring-контекста.
- * @Autowired: Позволяет получить настроенный экземпляр MockMvc из контекста.
- * @Test: Обозначает тестовый метод JUnit Jupiter.
+ * <p>The controller, service, repository, scheduler, JobPoller, JobWorker, worker
+ * executor, and handlers are real. These dependencies are not replaced with Mockito mocks. The
+ * database and its schema must already exist before the test starts. A controller-only slice such
+ * as {@code @WebMvcTest} would exercise a different boundary and normally replace service
+ * dependencies with mocks.
  *
- * <h2>3. Отличие от WebMvcTest</h2>
- * @WebMvcTest загружает ограниченную часть Spring-контекста, относящуюся преимущественно к
- * MVC-слою. Зависимости контроллера обычно заменяются mock-объектами с помощью @MockitoBean либо
- * подключаются явно.
- * @SpringBootTest совместно с @AutoConfigureMockMvc позволяет проверить взаимодействие реальных
- * компонентов.
- * <p>
- * В данном проекте используются настоящие JobController, MiniJobRunner, ExecutorService и
- * ReportJobHandler. Mockito для их подмены не применяется.
+ * <h2>3. The successful submission scenario</h2>
+ * <ol>
+ *   <li>POST a valid job type and its JSON payload to /jobs.</li>
+ *   <li>Assert HTTP 202 and read the generated jobId from the response.</li>
+ *   <li>Save that UUID so cleanup only affects this test's own job.</li>
+ *   <li>Repeatedly GET the job until its persisted state is SUCCEEDED.</li>
+ *   <li>Check both the UUID and the expected handler result.</li>
+ * </ol>
  *
- * <h2>4. Формирование HTTP-запроса</h2>
- * <p>
- * get("/jobs/{id}", id) — создаёт GET-запрос. post("/jobs") — создаёт POST-запрос.
- * put("/resource/{id}", id) — создаёт PUT-запрос. delete("/resource/{id}", id) — создаёт
- * DELETE-запрос.
- * <p>
- * contentType() — определяет формат тела запроса. accept() — определяет ожидаемый формат ответа.
- * content() — устанавливает тело запроса. header() — добавляет HTTP-заголовок. param() — добавляет
- * параметр запроса.
- * <p>
- * mockMvc.perform() — выполняет сформированный запрос через инфраструктуру Spring MVC.
+ * <p>The parameterized method runs this scenario for REPORT, SEND_EMAIL, and
+ * CALL_TASK. HTTP 202 confirms acceptance and persistence; it does not mean that
+ * the handler has already completed successfully.
  *
- * <h2>5. Проверка HTTP-ответа</h2>
- * <p>
- * andExpect() — проверяет ожидаемое свойство ответа.
- * <p>
- * status().isOk() — HTTP 200. status().isCreated() — HTTP 201. status().isAccepted() — HTTP 202.
- * status().isNoContent() — HTTP 204. status().isBadRequest() — HTTP 400. status().isNotFound() —
- * HTTP 404. status().isConflict() — HTTP 409. status().isInternalServerError() — HTTP 500.
- * <p>
- * jsonPath("$.id").value(id) — проверяет значение поля JSON. jsonPath("$.id").isNotEmpty() —
- * проверяет непустое значение. jsonPath("$.items[0].name") — обращается к элементу массива.
- * <p>
- * content().string() — проверяет текст тела ответа. content().json() — сравнивает JSON-ответ.
- * header().string() — проверяет значение HTTP-заголовка.
- * <p>
- * andReturn() — возвращает объект MvcResult для дальнейшего анализа выполненного запроса и
- * полученного ответа.
- * <p>
- * andDo(print()) — выводит подробную информацию о запросе, контроллере, исключениях и HTTP-ответе.
+ * <h2>4. Why Awaitility is needed</h2>
+ * <p>JobPoller submits work to a separate pool, and JobWorker performs the database
+ * claim and handler execution on a worker thread. A response can therefore be read
+ * before the job has finished. Awaitility retries the assertions for up to fifteen
+ * seconds instead of assuming completion or sleeping for an arbitrary fixed delay.
+ * This background execution is separate from asynchronous HTTP handling in MVC.
  *
- * <h2>6. Асинхронное выполнение заданий</h2>
- * <p>
- * HTTP 202 Accepted означает, что запрос принят для обработки, но не гарантирует успешное
- * завершение задания.
- * <p>
- * MiniJobRunner выполняет задания в отдельном рабочем потоке. Поэтому после POST-запроса задание
- * может находиться в состоянии PENDING, RUNNING, SUCCEEDED или FAILED.
- * <p>
- * Для ожидания успешного завершения используется Awaitility. Библиотека периодически повторяет
- * проверки до выполнения заданного условия или истечения максимального времени.
- * <p>
- * Thread.sleep() для ожидания результата в тестах не используется.
- * <p>
- * Асинхронность фонового задания не следует путать с асинхронной обработкой HTTP-запросов в Spring
- * MVC.
+ * <h2>5. Reading the request and assertion code</h2>
+ * <p>{@code mockMvc.perform(...)} executes a request. {@code contentType(...)}
+ * identifies the request-body format, and {@code content(...)} provides JSON.
+ * {@code andExpect(...)} checks the response status or a JSONPath value.
+ * {@code andReturn()} exposes the response so JsonPath can extract jobId.
+ * {@code andDo(print())} prints request and response diagnostics for inspection.
  *
- * <h2>7. Проверка исключений</h2>
- * <p>
- * В unit-тестах проверяется тип Java-исключения через assertThrows.
- * <p>
- * В REST-тестах прежде всего проверяется публичный HTTP-контракт: код ответа, заголовки и тело
- * ответа.
- * <p>
- * Если контроллер перехватывает исключение самостоятельно, MockMvc получает сформированный
- * контроллером HTTP-ответ.
+ * <h2>6. Error scenarios</h2>
+ * <p>Separate tests check HTTP 404 for an unknown UUID, HTTP 400 for malformed UUIDs,
+ * and HTTP 400 for invalid type or payload data. These assertions check the public
+ * HTTP contract rather than a particular Java exception escaping the controller.
  *
- * <h2>8. Жизненный цикл и изоляция тестов</h2>
- * <p>
- * Spring самостоятельно создаёт и уничтожает управляемые bean. Spring TestContext может повторно
- * использовать контекст между тестами с одинаковой конфигурацией.
- * <p>
- * Нельзя вручную закрывать общий экземпляр MiniJobRunner, полученный из Spring-контекста.
- * <p>
- * Тесты не должны зависеть от порядка своего выполнения. Каждый тест должен самостоятельно
- * подготавливать нужные данные.
+ * <h2>7. Database visibility and cleanup</h2>
+ * <p>This test is not wrapped in a test-managed transaction. The background worker
+ * uses another thread and connection, so it could not see an uncommitted INSERT
+ * made inside such a transaction. The real application SQL operations commit
+ * independently, and cleanup is explicit.
  *
- * <h2>9. Отличие от Testcontainers</h2>
- * <p>
- * MockMvc предназначен для тестирования MVC-слоя приложения. Testcontainers предназначен для
- * запуска настоящих внешних зависимостей, например PostgreSQL или Kafka.
- * <p>
- * Эти инструменты могут использоваться совместно: MockMvc выполняет запрос к приложению, а
- * приложение работает с настоящей базой данных в Docker-контейнере.
+ * <p>After each scenario, cleanup deletes only the captured UUID and only if its
+ * status is not RUNNING. It must not delete a row while a handler is still using
+ * it. A timeout can therefore leave a running row behind; an INSERT whose UUID
+ * was never captured can also remain. Inspect the disposable test database after
+ * failures, and do not point an unrelated running application at that database.
  *
- * <h2>10. Ограничения</h2>
- * <p>
- * MockMvc не проверяет сетевой транспорт, TLS, реальные особенности работы HTTP-сервера и
- * прокси-сервера.
- * <p>
- * Для полноценных сетевых интеграционных тестов используется SpringBootTest с
- * WebEnvironment.RANDOM_PORT и настоящий HTTP-клиент.
+ * <h2>8. Spring lifecycle and limits</h2>
+ * <p>Spring Test manages and can cache the context. Tests must not manually shut
+ * down the shared worker executor. Each scenario creates its own data and does
+ * not rely on the order in which the test methods run.
+ *
+ * <p>These tests verify API integration and observable job results. They do not
+ * prove that four real handlers overlap, validate every shutdown path, or establish
+ * crash recovery and exactly-once external side effects. Focused concurrency tests
+ * exercise SQL claiming and the poller/executor contract separately.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
